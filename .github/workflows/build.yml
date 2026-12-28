@@ -1,0 +1,63 @@
+name: Build Employee Directory APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip latest app archive
+        run: |
+          ZIP=$(ls -1 employee_directory_flutter_*.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$ZIP" ]; then
+            echo "Unzipping $ZIP..."
+            unzip -o "$ZIP" -d .
+          else
+            echo "No zip archive found, using repository files directly."
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate native Android project files
+        run: flutter create . --org org.syria.empdir --project-name employee_directory --platforms=android
+
+      - name: Remove default template test
+        run: rm -f test/widget_test.dart
+
+      - name: Set Arabic app label & strip INTERNET permission
+        run: |
+          python3 - << 'PY'
+          import os, re
+          mf = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(mf):
+              s = open(mf, encoding="utf-8").read()
+              s = re.sub(r'android:label="[^"]*"', 'android:label="سجل الموظفين"', s, count=1)
+              s = re.sub(r'<uses-permission[^>]*android\.permission\.INTERNET[^>]*/>\s*', '', s)
+              open(mf, "w", encoding="utf-8").write(s)
+          PY
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: employee-directory-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
