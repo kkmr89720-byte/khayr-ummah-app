@@ -6,7 +6,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip project
-        run: unzip -oq border-guard.zip -d project
+        run: |
+          ls -la
+          best=""; top=0
+          for z in *.zip *.ZIP; do
+            [ -f "$z" ] || continue
+            g=$(unzip -p "$z" app/build.gradle 2>/dev/null || true)
+            echo "$g" | grep -q "sy.borderguard" || continue
+            v=$(echo "$g" | grep -oP "versionCode \K[0-9]+")
+            if [ "$v" -gt "$top" ]; then top=$v; best="$z"; fi
+          done
+          if [ -z "$best" ]; then echo "::error::ملف المشروع border-guard.zip مو مرفوع بالمستودع"; exit 1; fi
+          echo "Using $best (version $top)"
+          unzip -oq "$best" -d project
+      - name: Get latest SheetJS
+        run: |
+          curl -fsSL --retry 3 https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js -o xlsx.js
+          grep -q "0\.20\.3" xlsx.js
+          for m in app admin; do cp xlsx.js project/$m/src/main/assets/xlsx.full.min.js; done
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
