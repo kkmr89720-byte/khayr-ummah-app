@@ -33,17 +33,36 @@ jobs:
           gradle-version: '8.7'
           cache-disabled: true
 
-      - name: Clean Build App & Admin (No Cache)
-        run: gradle clean :app:assembleDebug :admin:assembleDebug --rerun-tasks --no-build-cache
+      - name: Find or Unzip Project & Build App + Admin
+        run: |
+          set -e
+          SETTINGS="$(find . -maxdepth 4 -name 'settings.gradle' | head -n1)"
+          if [ -z "$SETTINGS" ]; then
+            ZIP="$(ls -t border-guard*.zip 2>/dev/null | head -n1)"
+            if [ -z "$ZIP" ]; then
+              echo "ما لقيت settings.gradle ولا ملف border-guard*.zip! الملفات الموجودة:"
+              ls -la
+              exit 1
+            fi
+            echo "Found zip: $ZIP — extracting..."
+            rm -rf _bg_build && mkdir -p _bg_build
+            unzip -q -o "$ZIP" -d _bg_build
+            SETTINGS="$(find _bg_build -maxdepth 4 -name 'settings.gradle' | head -n1)"
+          fi
+          PROJ_DIR="$(dirname "$SETTINGS")"
+          echo "Building from: $PROJ_DIR"
+          cd "$PROJ_DIR"
+          gradle clean :app:assembleDebug :admin:assembleDebug --rerun-tasks --no-build-cache
+          echo "PROJ_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
 
       - name: Upload User App APK (v2.6)
         uses: actions/upload-artifact@v4
         with:
           name: border-guard-user-v2.6
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload Admin App APK (v2.6)
         uses: actions/upload-artifact@v4
         with:
           name: border-guard-admin-v2.6
-          path: admin/build/outputs/apk/debug/admin-debug.apk
+          path: ${{ env.PROJ_DIR }}/admin/build/outputs/apk/debug/admin-debug.apk
