@@ -17,7 +17,8 @@ jobs:
             if [ "$v" -gt "$top" ]; then top=$v; best="$z"; fi
           done
           if [ -z "$best" ]; then echo "::error::ملف المشروع border-guard.zip مو مرفوع بالمستودع"; exit 1; fi
-          echo "Using $best (version $top)"
+          echo "::notice::Building $best - version code $top"
+          echo "VC=$top" >> "$GITHUB_ENV"
           unzip -oq "$best" -d project
       - name: Get latest SheetJS
         run: |
@@ -35,7 +36,7 @@ jobs:
         run: gradle -p project assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: border-guard-apk
+          name: border-guard-code-${{ env.VC }}
           path: |
             project/app/build/outputs/apk/debug/app-debug.apk
             project/admin/build/outputs/apk/debug/admin-debug.apk
