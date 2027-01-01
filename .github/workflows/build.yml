@@ -1,42 +1,45 @@
-name: Build APK
-on: [push, workflow_dispatch]
+name: Build BorderGuard v2.6
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Unzip project
-        run: |
-          ls -la
-          best=""; top=0
-          for z in *.zip *.ZIP; do
-            [ -f "$z" ] || continue
-            g=$(unzip -p "$z" app/build.gradle 2>/dev/null || true)
-            echo "$g" | grep -q "sy.borderguard" || continue
-            v=$(echo "$g" | grep -oP "versionCode \K[0-9]+")
-            if [ "$v" -gt "$top" ]; then top=$v; best="$z"; fi
-          done
-          if [ -z "$best" ]; then echo "::error::ملف المشروع border-guard.zip مو مرفوع بالمستودع"; exit 1; fi
-          echo "::notice::Building $best - version code $top"
-          echo "VC=$top" >> "$GITHUB_ENV"
-          unzip -oq "$best" -d project
-      - name: Get latest SheetJS
-        run: |
-          curl -fsSL --retry 3 https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js -o xlsx.js
-          grep -q "0\.20\.3" xlsx.js
-          for m in app admin; do cp xlsx.js project/$m/src/main/assets/xlsx.full.min.js; done
-      - uses: actions/setup-java@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
         with:
-          distribution: temurin
+          clean: true
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Build
-        run: gradle -p project assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+          cache-disabled: true
+
+      - name: Clean Build App & Admin (No Cache)
+        run: gradle clean :app:assembleDebug :admin:assembleDebug --rerun-tasks --no-build-cache
+
+      - name: Upload User App APK (v2.6)
+        uses: actions/upload-artifact@v4
         with:
-          name: border-guard-code-${{ env.VC }}
-          path: |
-            project/app/build/outputs/apk/debug/app-debug.apk
-            project/admin/build/outputs/apk/debug/admin-debug.apk
+          name: border-guard-user-v2.6
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Admin App APK (v2.6)
+        uses: actions/upload-artifact@v4
+        with:
+          name: border-guard-admin-v2.6
+          path: admin/build/outputs/apk/debug/admin-debug.apk
