@@ -13,10 +13,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Accept Android SDK Licenses & Platform 34
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
       - name: Download SheetJS (xlsx.full.min.js) for native .xlsx import/export
         run: |
           curl -fsSL --retry 3 "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o admin/src/main/assets/xlsx.full.min.js
